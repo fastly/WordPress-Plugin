@@ -97,8 +97,14 @@ else
   fail "The branch origin/master is not available. Cannot check that the tag is on master."
 fi
 
-main_file="$(git -C "$REPO_ROOT" show "refs/tags/$TAG:purgely.php")"
-readme_file="$(git -C "$REPO_ROOT" show "refs/tags/$TAG:readme.txt")"
+if ! main_file="$(git -C "$REPO_ROOT" show "refs/tags/$TAG:purgely.php" 2> /dev/null)"; then
+  main_file=""
+  fail "purgely.php is missing in tag $TAG."
+fi
+if ! readme_file="$(git -C "$REPO_ROOT" show "refs/tags/$TAG:readme.txt" 2> /dev/null)"; then
+  readme_file=""
+  fail "readme.txt is missing in tag $TAG."
+fi
 
 if grep -Eq "^Version:[[:space:]]*${TAG_RE}[[:space:]]*\$" <<< "$main_file"; then
   echo "OK: purgely.php header Version is $TAG."
