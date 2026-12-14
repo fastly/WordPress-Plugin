@@ -11,6 +11,9 @@
 #   WORK_DIR      Directory for the SVN working copy. Default: a new temporary directory.
 #   SVN_USERNAME  SVN user name. Required in deploy mode.
 #   SVN_PASSWORD  SVN password. Required in deploy mode.
+#   EXPECTED_SHA  Commit that the tag must point to. Required in deploy mode.
+#
+# The script writes the commit of the tag to $GITHUB_OUTPUT as commit_sha, if that file is set.
 #
 # In verify mode, all checks run and the script reports every failure at the end.
 # In deploy mode, the script stops at the first failed check, before the commit.
@@ -35,6 +38,11 @@ fi
 
 if [[ "$MODE" == deploy && ( -z "${SVN_USERNAME:-}" || -z "${SVN_PASSWORD:-}" ) ]]; then
   echo "::error::SVN_USERNAME and SVN_PASSWORD are required in deploy mode."
+  exit 1
+fi
+
+if [[ "$MODE" == deploy && ! "${EXPECTED_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "::error::EXPECTED_SHA is required in deploy mode and must be a full commit SHA."
   exit 1
 fi
 
@@ -69,7 +77,26 @@ if ! git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/tags/$TAG^{commit}" > 
   exit 1
 fi
 
-echo "Tag $TAG is at commit $(git -C "$REPO_ROOT" rev-parse "refs/tags/$TAG^{commit}")."
+TAG_SHA="$(git -C "$REPO_ROOT" rev-parse "refs/tags/$TAG^{commit}")"
+echo "Tag $TAG is at commit $TAG_SHA."
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo "commit_sha=$TAG_SHA" >> "$GITHUB_OUTPUT"
+fi
+
+if [[ "$MODE" == deploy && "$TAG_SHA" != "$EXPECTED_SHA" ]]; then
+  fail "Tag $TAG points to $TAG_SHA, not to the verified commit $EXPECTED_SHA."
+fi
+
+if git -C "$REPO_ROOT" rev-parse --verify --quiet refs/remotes/origin/master > /dev/null; then
+  if git -C "$REPO_ROOT" merge-base --is-ancestor "refs/tags/$TAG" refs/remotes/origin/master; then
+    echo "OK: the commit of tag $TAG is on master."
+  else
+    fail "The commit of tag $TAG is not on master."
+  fi
+else
+  fail "The branch origin/master is not available. Cannot check that the tag is on master."
+fi
+
 main_file="$(git -C "$REPO_ROOT" show "refs/tags/$TAG:purgely.php")"
 readme_file="$(git -C "$REPO_ROOT" show "refs/tags/$TAG:readme.txt")"
 

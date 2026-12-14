@@ -4,8 +4,9 @@
 #   1. Make an environment named "wordpress-org".
 #   2. Add required reviewers to the environment.
 #   3. Turn off "Prevent self-review" on the environment.
-#   4. Add a deployment tag rule for the environment: X.Y.Z (a tag pattern).
-#   5. Add the environment secrets SVN_USERNAME and SVN_PASSWORD.
+#   4. Turn off "Allow administrators to bypass configured protection rules".
+#   5. Add a deployment tag rule for the environment: [0-9]*.[0-9]*.[0-9]* (type Tag).
+#   6. Add the environment secrets SVN_USERNAME and SVN_PASSWORD.
 #
 # The "verify" job has no secrets. It prints the SVN status and diff in its log.
 # A reviewer reads that log, then approves the "deploy" job.
@@ -38,6 +39,8 @@ jobs:
     name: Verify release
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      commit_sha: ${{ steps.verify.outputs.commit_sha }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -59,6 +62,7 @@ jobs:
         run: command -v svn > /dev/null || { sudo apt-get update && sudo apt-get install -y subversion; }
 
       - name: Verify the release and prepare SVN
+        id: verify
         run: .github/scripts/svn-release.sh verify
 
   deploy:
@@ -78,6 +82,18 @@ jobs:
             exit 1
           fi
 
+      - name: Check that the run ref is the tag to deploy
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$REF_TYPE" != tag || "$INPUT_TAG" != "$REF_NAME" ]]; then
+            echo "::error::A manual deploy must start from the tag ref, and the tag input must be the same tag."
+            exit 1
+          fi
+
       - name: Check out the repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -92,4 +108,5 @@ jobs:
         env:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          EXPECTED_SHA: ${{ needs.verify.outputs.commit_sha }}
         run: .github/scripts/svn-release.sh deploy
