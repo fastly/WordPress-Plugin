@@ -3,7 +3,7 @@ Contributors: Fastly, Inchoo, CondeNast
 Tags: fastly, cdn, performance, speed, spike, spike-protection, caching, dynamic, comments, ddos
 Requires at least: 5.9
 Tested up to: 7.1
-Stable tag: 1.2.29
+Stable tag: 1.2.30
 License: GPLv2
 
 Integrates Fastly with WordPress publishing tools.
@@ -126,6 +126,11 @@ Note: you may have to disable other caching plugins like W3TotalCache to avoid g
 3. Fastly Webhooks Tab
 
 == Changelog ==
+
+= 1.2.30
+
+* Bump tested up to WordPress version to 7.1
+* Bump minimum required WordPress version to 5.9
 
 = 1.2.29
 
