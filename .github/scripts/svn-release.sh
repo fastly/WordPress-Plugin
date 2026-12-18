@@ -88,7 +88,7 @@ if [[ "$MODE" == deploy && "$TAG_SHA" != "$EXPECTED_SHA" ]]; then
 fi
 
 if git -C "$REPO_ROOT" rev-parse --verify --quiet refs/remotes/origin/master > /dev/null; then
-  if git -C "$REPO_ROOT" merge-base --is-ancestor "refs/tags/$TAG" refs/remotes/origin/master; then
+  if git -C "$REPO_ROOT" merge-base --is-ancestor "$TAG_SHA" refs/remotes/origin/master; then
     echo "OK: the commit of tag $TAG is on master."
   else
     fail "The commit of tag $TAG is not on master."
@@ -97,11 +97,11 @@ else
   fail "The branch origin/master is not available. Cannot check that the tag is on master."
 fi
 
-if ! main_file="$(git -C "$REPO_ROOT" show "refs/tags/$TAG:purgely.php" 2> /dev/null)"; then
+if ! main_file="$(git -C "$REPO_ROOT" show "$TAG_SHA:purgely.php" 2> /dev/null)"; then
   main_file=""
   fail "purgely.php is missing in tag $TAG."
 fi
-if ! readme_file="$(git -C "$REPO_ROOT" show "refs/tags/$TAG:readme.txt" 2> /dev/null)"; then
+if ! readme_file="$(git -C "$REPO_ROOT" show "$TAG_SHA:readme.txt" 2> /dev/null)"; then
   readme_file=""
   fail "readme.txt is missing in tag $TAG."
 fi
@@ -149,7 +149,7 @@ else
 fi
 
 echo "== Fill trunk from the Git tag =="
-git -C "$REPO_ROOT" archive "refs/tags/$TAG" | tar -x -C "$EXPORT_DIR"
+git -C "$REPO_ROOT" archive "$TAG_SHA" | tar -x -C "$EXPORT_DIR"
 rsync -a --delete --exclude=.svn --exclude=/lib "$EXPORT_DIR/" "$WC/trunk/"
 
 svn add --non-interactive --quiet --force --no-auto-props --no-ignore "$WC/trunk"
