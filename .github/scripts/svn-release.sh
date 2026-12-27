@@ -124,10 +124,10 @@ else
   fail "readme.txt 'Stable tag:' is not $TAG."
 fi
 
-if awk -v re="^= ${TAG_RE}( =)?[[:space:]]*\$" '
+if CHANGELOG_RE="^= ${TAG_RE}( =)?[[:space:]]*\$" awk '
   /^== Changelog ==/ { in_log = 1; next }
   in_log && /^== / { in_log = 0 }
-  in_log && $0 ~ re { found = 1 }
+  in_log && $0 ~ ENVIRON["CHANGELOG_RE"] { found = 1 }
   END { exit found ? 0 : 1 }
 ' <<< "$readme_file"; then
   echo "OK: readme.txt changelog has an entry for $TAG."
